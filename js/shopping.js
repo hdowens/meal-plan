@@ -1,6 +1,7 @@
 import { h, openSheet, toast, MEALS } from './ui.js';
-import { store, getPlan, getShopping, saveShopping, recipeById } from './db.js';
+import { store, getPlan, getShopping, saveShopping, recipeById, photoUrl } from './db.js';
 import { visibleDays, weekLabel } from './week.js';
+import { openPhoto } from './recipes.js';
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -9,12 +10,16 @@ function buildItems(plan) {
   const items = new Map();
   const batchSeen = new Set();
   const noIngredients = new Set();
+  const photoOnly = new Map();
   let hasBatch = false;
   for (const d of visibleDays()) {
     for (const m of MEALS) {
       const r = recipeById(plan.slots[`${d.key}-${m.key}`]);
       if (!r) continue;
-      if (!r.ingredients.length) noIngredients.add(r.name);
+      if (!r.ingredients.length) {
+        if (r.ingredientsPhoto) photoOnly.set(r.id, r);
+        else noIngredients.add(r.name);
+      }
       if (r.tags.includes('batch')) {
         hasBatch = true;
         if (batchSeen.has(r.id)) continue;
@@ -29,7 +34,7 @@ function buildItems(plan) {
       }
     }
   }
-  return { items: [...items.values()], noIngredients: [...noIngredients], hasBatch };
+  return { items: [...items.values()], noIngredients: [...noIngredients], photoOnly: [...photoOnly.values()], hasBatch };
 }
 
 export async function renderShopping(root, stillCurrent) {
@@ -37,7 +42,7 @@ export async function renderShopping(root, stillCurrent) {
   const [plan, shop] = await Promise.all([getPlan(ws), getShopping(ws)]);
   if (!stillCurrent()) return;
 
-  const { items: planned, noIngredients, hasBatch } = buildItems(plan);
+  const { items: planned, noIngredients, photoOnly, hasBatch } = buildItems(plan);
   const items = [
     ...planned,
     ...shop.extras.map((x) => ({ key: 'x:' + norm(x), text: x, count: 1, from: new Set(), extra: x })),
@@ -93,9 +98,19 @@ export async function renderShopping(root, stillCurrent) {
       items.length ? h('button', { class: 'btn primary small', onclick: () => shareList(left, label.main) }, canShare ? 'Share' : 'Copy') : null),
     items.length
       ? h('p', { class: 'muted small' }, `${left.length} to get · ${items.length - left.length} ticked${hasBatch ? ' · batch recipes counted once' : ''}`)
-      : h('p', { class: 'empty' }, 'Nothing on the list yet. Plan some meals on the Week tab and make sure your recipes have ingredients.'),
+      : photoOnly.length ? null
+        : h('p', { class: 'empty' }, 'Nothing on the list yet. Plan some meals on the Week tab and make sure your recipes have ingredients.'),
+    photoOnly.length
+      ? h('div', { class: 'photo-list' },
+        h('h3', {}, '📷 Check these photos'),
+        h('div', { class: 'list' }, photoOnly.map((r) => h('button', {
+          class: 'row', onclick: () => openPhoto(photoUrl(r, 'ingredientsPhoto')),
+        },
+        h('img', { class: 'thumb', src: photoUrl(r, 'ingredientsPhoto'), alt: '' }),
+        h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, r.name), h('span', { class: 'row-sub' }, 'Tap to see ingredients'))))))
+      : null,
     noIngredients.length
-      ? h('p', { class: 'note' }, `No ingredients listed for: ${noIngredients.join(', ')}. Add them in Recipes so they show up here.`)
+      ? h('p', { class: 'note' }, `No ingredients for: ${noIngredients.join(', ')}. Add them (or a photo) in Recipes so they show up here.`)
       : null,
     h('ul', { class: 'checklist' }, ordered.map(row)),
     addForm,

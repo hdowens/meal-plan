@@ -208,6 +208,9 @@ textarea { resize: vertical; }
 }
 .form label, .form .field { display: flex; flex-direction: column; gap: .3rem; margin: .9rem 0; font-weight: 600; font-size: .9rem; }
 .form .label { font-weight: 600; font-size: .9rem; }
+.form .hint { font-weight: 400; font-size: .82rem; color: var(--muted); }
+.photo-list { margin: .5rem 0 1rem; }
+.photo-list h3 { margin-top: .5rem; }
 .form .chips { margin: 0; font-weight: 400; }
 .form textarea, .form input { font-weight: 400; }
 

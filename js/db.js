@@ -96,12 +96,14 @@ export function newId() {
 
 // Object URLs for photos, reused until the photo changes.
 const photoUrls = new Map();
-export function photoUrl(r) {
-  if (!r || !r.photo) return null;
-  const c = photoUrls.get(r.id);
-  if (c && c.blob === r.photo) return c.url;
+/** field: 'photo' (the recipe) or 'ingredientsPhoto'. */
+export function photoUrl(r, field = 'photo') {
+  if (!r || !r[field]) return null;
+  const key = `${r.id}:${field}`;
+  const c = photoUrls.get(key);
+  if (c && c.blob === r[field]) return c.url;
   if (c) URL.revokeObjectURL(c.url);
-  const url = URL.createObjectURL(r.photo);
-  photoUrls.set(r.id, { blob: r.photo, url });
+  const url = URL.createObjectURL(r[field]);
+  photoUrls.set(key, { blob: r[field], url });
   return url;
 }

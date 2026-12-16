@@ -81,13 +81,16 @@ export function renderRecipes(root) {
 // ---- View one recipe ----
 export function recipeView(r) {
   const u = photoUrl(r);
-  const empty = !u && !r.ingredients.length && !r.method;
+  const iu = photoUrl(r, 'ingredientsPhoto');
+  const empty = !u && !iu && !r.ingredients.length && !r.method;
   return h('div', { class: 'recipe-view' },
     h('h2', {}, r.name),
     tagLine(r),
     u ? h('img', { class: 'photo', src: u, alt: 'Recipe photo', onclick: () => openPhoto(u) }) : null,
-    u ? h('p', { class: 'muted small' }, 'Tap the photo to see it full screen.') : null,
-    r.ingredients.length ? [h('h3', {}, 'Ingredients'), h('ul', { class: 'ingredients' }, r.ingredients.map((i) => h('li', {}, i)))] : null,
+    u || iu ? h('p', { class: 'muted small' }, 'Tap a photo to see it full screen.') : null,
+    r.ingredients.length || iu ? h('h3', {}, 'Ingredients') : null,
+    iu ? h('img', { class: 'photo', src: iu, alt: 'Ingredients photo', onclick: () => openPhoto(iu) }) : null,
+    r.ingredients.length ? h('ul', { class: 'ingredients' }, r.ingredients.map((i) => h('li', {}, i))) : null,
     r.method ? [h('h3', {}, 'Method'), h('p', { class: 'method' }, r.method)] : null,
     empty ? h('p', { class: 'muted' }, 'Nothing added yet. Tap Edit to add ingredients, a method or a photo.') : null,
     h('div', { class: 'actions' },
@@ -105,7 +108,7 @@ export function recipeView(r) {
   );
 }
 
-function openPhoto(url) {
+export function openPhoto(url) {
   openSheet(h('div', { class: 'photo-full', onclick: () => closeSheet() },
     h('img', { src: url, alt: 'Recipe photo' }),
     h('span', { class: 'photo-close' }, '✕')), { full: true });
@@ -115,8 +118,9 @@ function openPhoto(url) {
 export function recipeForm(existing) {
   const r = existing
     ? { ...existing, meals: [...existing.meals], tags: [...existing.tags] }
-    : { id: newId(), name: '', meals: [], tags: [], ingredients: [], method: '', photo: null };
-  let photo = r.photo;
+    : { id: newId(), name: '', meals: [], tags: [], ingredients: [], method: '', photo: null, ingredientsPhoto: null };
+  const recipePhoto = photoField(r.photo, 'Recipe photo');
+  const ingPhoto = photoField(r.ingredientsPhoto || null, 'Ingredients photo');
 
   const name = h('input', { type: 'text', value: r.name, placeholder: 'e.g. Chilli con carne', autocomplete: 'off' });
 
@@ -139,31 +143,6 @@ export function recipeForm(existing) {
   });
   const method = h('textarea', { rows: 6, value: r.method, placeholder: 'Optional. You can just add a photo instead.' });
 
-  const preview = h('div', { class: 'photo-edit' });
-  let previewUrl;
-  const drawPhoto = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = photo ? URL.createObjectURL(photo) : null;
-    preview.replaceChildren(
-      photo ? h('img', { class: 'photo', src: previewUrl, alt: 'Recipe photo' }) : null,
-      photo ? h('button', { type: 'button', class: 'btn small', onclick: () => { photo = null; drawPhoto(); } }, 'Remove photo') : null,
-    );
-  };
-  async function onFile(e) {
-    const f = e.target.files[0];
-    e.target.value = '';
-    if (!f) return;
-    try {
-      photo = await shrinkImage(f);
-      drawPhoto();
-    } catch {
-      toast('Could not read that photo');
-    }
-  }
-  const camInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: onFile });
-  const galInput = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: onFile });
-  drawPhoto();
-
   async function save() {
     const n = name.value.trim();
     if (!n) { toast('Give it a name'); name.focus(); return; }
@@ -171,7 +150,8 @@ export function recipeForm(existing) {
       name: n,
       ingredients: ingredients.value.split('\n').map((s) => s.trim()).filter(Boolean),
       method: method.value.trim(),
-      photo,
+      photo: recipePhoto.get(),
+      ingredientsPhoto: ingPhoto.get(),
     });
     await saveRecipe(r);
     store.rerender();
@@ -184,19 +164,55 @@ export function recipeForm(existing) {
     h('label', {}, 'Name', name),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Good for'), toggles(MEALS, r.meals)),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tags'), toggles(TAGS, r.tags)),
-    h('label', {}, 'Ingredients (for the shopping list)', ingredients),
     h('div', { class: 'field' },
-      h('span', { class: 'label' }, 'Photo'),
-      preview,
-      h('div', { class: 'row-btns' },
-        h('button', { type: 'button', class: 'btn', onclick: () => camInput.click() }, '📷 Take photo'),
-        h('button', { type: 'button', class: 'btn', onclick: () => galInput.click() }, '🖼️ From gallery')),
-      camInput, galInput),
+      h('span', { class: 'label' }, 'Ingredients'),
+      h('span', { class: 'hint' }, 'Type them one per line (they go straight onto the shopping list), or just snap a photo of them.'),
+      ingredients,
+      ingPhoto.el),
+    h('div', { class: 'field' },
+      h('span', { class: 'label' }, 'Recipe photo'),
+      recipePhoto.el),
     h('label', {}, 'Method', method),
     h('div', { class: 'actions sticky' },
       h('button', { type: 'button', class: 'btn', onclick: () => closeSheet() }, 'Cancel'),
       h('button', { type: 'submit', class: 'btn primary' }, 'Save')),
   );
+}
+
+/** A photo picker (camera or gallery) with preview. Returns { el, get() }. */
+function photoField(initial, altText) {
+  let photo = initial;
+  let previewUrl;
+  const preview = h('div', { class: 'photo-edit' });
+  const draw = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = photo ? URL.createObjectURL(photo) : null;
+    preview.replaceChildren(
+      photo ? h('img', { class: 'photo', src: previewUrl, alt: altText }) : null,
+      photo ? h('button', { type: 'button', class: 'btn small', onclick: () => { photo = null; draw(); } }, 'Remove photo') : null,
+    );
+  };
+  async function onFile(e) {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      photo = await shrinkImage(f);
+      draw();
+    } catch {
+      toast('Could not read that photo');
+    }
+  }
+  const cam = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: onFile });
+  const gal = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: onFile });
+  draw();
+  const el = h('div', {},
+    preview,
+    h('div', { class: 'row-btns' },
+      h('button', { type: 'button', class: 'btn small', onclick: () => cam.click() }, '📷 Take photo'),
+      h('button', { type: 'button', class: 'btn small', onclick: () => gal.click() }, '🖼️ From gallery')),
+    cam, gal);
+  return { el, get: () => photo };
 }
 
 /** Shrink a camera photo to ~1280px JPEG so storage stays small. */
@@ -268,7 +284,11 @@ async function exportBackup() {
     app: 'meal-plan',
     version: 1,
     exported: new Date().toISOString(),
-    recipes: await Promise.all(store.recipes.map(async (r) => ({ ...r, photo: r.photo ? await blobToDataUrl(r.photo) : null }))),
+    recipes: await Promise.all(store.recipes.map(async (r) => ({
+      ...r,
+      photo: r.photo ? await blobToDataUrl(r.photo) : null,
+      ingredientsPhoto: r.ingredientsPhoto ? await blobToDataUrl(r.ingredientsPhoto) : null,
+    }))),
     plan: await getAll('plan'),
     shopping: await getAll('shopping'),
     settings: await getAll('settings'),
@@ -287,7 +307,11 @@ async function importBackup(file) {
   if (data.app !== 'meal-plan' || !Array.isArray(data.recipes)) throw new Error('not a meal plan backup');
   if (!confirm(`Replace everything on this phone with this backup (${data.recipes.length} recipes)?`)) return;
   await replaceAll({
-    recipes: data.recipes.map((r) => ({ ...r, photo: r.photo ? dataUrlToBlob(r.photo) : null })),
+    recipes: data.recipes.map((r) => ({
+      ...r,
+      photo: r.photo ? dataUrlToBlob(r.photo) : null,
+      ingredientsPhoto: r.ingredientsPhoto ? dataUrlToBlob(r.ingredientsPhoto) : null,
+    })),
     plan: data.plan,
     shopping: data.shopping,
     settings: data.settings,
