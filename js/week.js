@@ -54,6 +54,7 @@ export async function renderWeek(root, stillCurrent) {
           h('th', { class: 'day' }, h('div', {}, d.short), h('small', {}, date.getDate())),
           MEALS.map((m) => cell(d, m)));
       }))),
+    mealSummary(plan),
     h('div', { class: 'toolbar' },
       h('label', { class: 'switch' },
         h('input', {
@@ -68,6 +69,26 @@ export async function renderWeek(root, stillCurrent) {
       h('button', { class: 'btn small', onclick: () => copyLastWeek(plan) }, 'Copy last week'),
       h('button', { class: 'btn small', onclick: () => clearWeek(plan) }, 'Clear')),
   );
+}
+
+/** "5× Banana · 3× Chilli · 1× Toast" for the days on show. */
+function mealSummary(plan) {
+  const counts = new Map();
+  let filled = 0;
+  const days = visibleDays();
+  for (const d of days) {
+    for (const m of MEALS) {
+      const r = recipeById(plan.slots[`${d.key}-${m.key}`]);
+      if (!r) continue;
+      filled++;
+      counts.set(r.name, (counts.get(r.name) || 0) + 1);
+    }
+  }
+  if (!filled) return null;
+  const sorted = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return h('div', { class: 'summary' },
+    h('div', { class: 'summary-head' }, `${filled} of ${days.length * MEALS.length} meals planned`),
+    h('div', { class: 'summary-items' }, sorted.map(([name, n]) => h('span', { class: 'summary-item' }, h('b', {}, `${n}×`), ' ', name))));
 }
 
 async function copyLastWeek(plan) {

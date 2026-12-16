@@ -138,6 +138,10 @@ textarea { resize: vertical; }
 .cell .plus { color: var(--muted); font-size: 1.3rem; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
+.summary { margin: .6rem 4px 0; padding: .6rem .8rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.summary-head { font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
+.summary-items { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .92rem; }
+.summary-item b { color: var(--accent); }
 .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .8rem; }
 .switch { display: flex; align-items: center; gap: .4rem; margin-right: auto; font-size: .95rem; }
 .switch input { width: 20px; height: 20px; accent-color: var(--accent); }
