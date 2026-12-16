@@ -20,6 +20,12 @@ export const TAGS = [
   { key: 'one-off', label: 'One-off' },
 ];
 
+export const RATINGS = [
+  { key: 'loved', emoji: '😋', label: 'Loved it' },
+  { key: 'ok', emoji: '🙂', label: 'It was OK' },
+  { key: 'nope', emoji: '👎', label: 'Didn’t work' },
+];
+
 /** Build a DOM element. Children can be nodes, strings, arrays, or null/false (skipped). */
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -101,3 +107,7 @@ export function mondayOf(d) {
   return addDays(x, -((x.getDay() + 6) % 7));
 }
 export const fmtDay = (d) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+export const fmtDate = (d) => d.toLocaleDateString('en-GB', {
+  weekday: 'short', day: 'numeric', month: 'short',
+  year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+});

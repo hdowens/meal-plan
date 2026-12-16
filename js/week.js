@@ -2,7 +2,7 @@ import {
   h, openSheet, replaceSheet, closeSheet, toast, DAYS, MEALS, TAGS, parseIso, addDays, iso, fmtDay,
 } from './ui.js';
 import { store, getPlan, savePlan, recipeById, setSetting, saveRecipe, newId } from './db.js';
-import { recipeRow, recipeView } from './recipes.js';
+import { recipeRow, recipeView, reviewForm } from './recipes.js';
 
 export const visibleDays = () => (store.showWeekend ? DAYS : DAYS.slice(0, 5));
 
@@ -94,6 +94,13 @@ function cellActions(plan, key, r, d, m) {
     h('h2', {}, r.name),
     h('div', { class: 'stack' },
       h('button', { class: 'btn', onclick: () => replaceSheet(recipeView(r)) }, '📖 View recipe'),
+      h('button', {
+        class: 'btn',
+        onclick: () => {
+          const day = iso(addDays(parseIso(plan.weekStart), DAYS.indexOf(d)));
+          replaceSheet(reviewForm(r, day > iso(new Date()) ? iso(new Date()) : day));
+        },
+      }, '⭐ Review this meal'),
       h('button', { class: 'btn', onclick: () => replaceSheet(pickerContent(plan, key, d, m)) }, '🔁 Change'),
       r.tags.includes('batch')
         ? h('button', { class: 'btn', onclick: () => replaceSheet(batchHelper(plan, r, key)) }, '🍲 Add to more days')

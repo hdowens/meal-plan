@@ -1,7 +1,14 @@
-import { h, openSheet, replaceSheet, closeSheet, toast, MEALS, TAGS, iso } from './ui.js';
 import {
-  store, saveRecipe, deleteRecipe, newId, photoUrl, loadRecipes, getAll, replaceAll, getSetting,
+  h, openSheet, replaceSheet, closeSheet, toast, MEALS, TAGS, RATINGS, iso, parseIso, fmtDate,
+} from './ui.js';
+import {
+  store, saveRecipe, deleteRecipe, newId, photoUrl, loadRecipes, getAll, replaceAll, getSetting, recipeById,
 } from './db.js';
+
+// ---- Reviews ----
+/** Newest first. */
+const reviewsOf = (r) => [...(r.reviews || [])].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+const ratingOf = (key) => RATINGS.find((x) => x.key === key);
 
 // ---- Shared bits (also used by the Week tab) ----
 export function thumb(r) {
@@ -20,9 +27,14 @@ export function tagLine(r) {
 }
 
 export function recipeRow(r, onclick) {
+  const last = reviewsOf(r)[0];
+  const rating = last && ratingOf(last.rating);
   return h('button', { class: 'row', onclick },
     thumb(r),
-    h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, r.name), tagLine(r)));
+    h('span', { class: 'row-main' },
+      h('span', { class: 'row-title' }, r.name, rating ? ` ${rating.emoji}` : null),
+      tagLine(r),
+      last && last.note ? h('span', { class: 'row-note' }, last.note) : null));
 }
 
 // ---- Recipes tab ----
@@ -93,6 +105,7 @@ export function recipeView(r) {
     r.ingredients.length ? h('ul', { class: 'ingredients' }, r.ingredients.map((i) => h('li', {}, i))) : null,
     r.method ? [h('h3', {}, 'Method'), h('p', { class: 'method' }, r.method)] : null,
     empty ? h('p', { class: 'muted' }, 'Nothing added yet. Tap Edit to add ingredients, a method or a photo.') : null,
+    reviewsSection(r),
     h('div', { class: 'actions' },
       h('button', {
         class: 'btn danger',
@@ -106,6 +119,73 @@ export function recipeView(r) {
       }, 'Delete'),
       h('button', { class: 'btn primary', onclick: () => replaceSheet(recipeForm(r)) }, 'Edit')),
   );
+}
+
+function reviewsSection(r) {
+  const reviews = reviewsOf(r);
+  return h('div', { class: 'reviews' },
+    h('div', { class: 'reviews-head' },
+      h('h3', {}, 'Reviews'),
+      h('button', { class: 'btn small', onclick: () => replaceSheet(reviewForm(r, iso(new Date()))) }, '＋ Add review')),
+    reviews.length
+      ? h('ul', { class: 'review-list' }, reviews.map((rv) => {
+        const rating = ratingOf(rv.rating);
+        return h('li', { class: 'review' },
+          h('div', { class: 'review-top' },
+            h('span', {}, rating ? `${rating.emoji} ${rating.label}` : '📝 Note'),
+            h('small', { class: 'muted' }, fmtDate(parseIso(rv.date))),
+            h('button', {
+              class: 'icon-btn small', 'aria-label': 'Delete review',
+              onclick: async () => {
+                if (!confirm('Delete this review?')) return;
+                const fresh = recipeById(r.id);
+                await saveRecipe({ ...fresh, reviews: (fresh.reviews || []).filter((x) => x.id !== rv.id) });
+                store.rerender();
+                replaceSheet(recipeView(recipeById(r.id)));
+              },
+            }, '✕')),
+          rv.note ? h('p', { class: 'review-note' }, rv.note) : null);
+      }))
+      : h('p', { class: 'muted small' }, 'No reviews yet. After you’ve made it, note what worked and what didn’t.'));
+}
+
+/** Review a recipe; dateIso is the day it was eaten. */
+export function reviewForm(r, dateIso) {
+  let rating = null;
+  const date = h('input', { type: 'date', value: dateIso, max: iso(new Date()) });
+  const note = h('textarea', { rows: 5, placeholder: 'What worked? What didn’t? What would you change next time?' });
+  const choices = h('div', { class: 'rating-choices' }, RATINGS.map((x) => {
+    const b = h('button', {
+      type: 'button', class: 'rating',
+      onclick: () => {
+        rating = rating === x.key ? null : x.key;
+        choices.querySelectorAll('.rating').forEach((el) => el.classList.remove('on'));
+        if (rating) b.classList.add('on');
+      },
+    }, h('span', { class: 'rating-emoji' }, x.emoji), x.label);
+    return b;
+  }));
+
+  async function save() {
+    const text = note.value.trim();
+    if (!rating && !text) { toast('Pick how it went, or write a note'); return; }
+    const fresh = recipeById(r.id);
+    const review = { id: newId(), date: date.value || iso(new Date()), rating, note: text };
+    await saveRecipe({ ...fresh, reviews: [...(fresh.reviews || []), review] });
+    store.rerender();
+    toast('Review saved');
+    replaceSheet(recipeView(recipeById(r.id)));
+  }
+
+  return h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); save(); } },
+    h('p', { class: 'muted' }, 'Review'),
+    h('h2', {}, r.name),
+    h('div', { class: 'field' }, h('span', { class: 'label' }, 'How did it go?'), choices),
+    h('label', {}, 'Notes', note),
+    h('label', {}, 'Date eaten', date),
+    h('div', { class: 'actions sticky' },
+      h('button', { type: 'button', class: 'btn', onclick: () => replaceSheet(recipeView(recipeById(r.id))) }, 'Cancel'),
+      h('button', { type: 'submit', class: 'btn primary' }, 'Save review')));
 }
 
 export function openPhoto(url) {

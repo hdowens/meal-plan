@@ -210,6 +210,29 @@ textarea { resize: vertical; }
 .form .label { font-weight: 600; font-size: .9rem; }
 .form .hint { font-weight: 400; font-size: .82rem; color: var(--muted); }
 .photo-list { margin: .5rem 0 1rem; }
+
+/* ---- Reviews ---- */
+.row-note { font-size: .8rem; color: var(--muted); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reviews { margin-top: 1.2rem; }
+.reviews-head { display: flex; align-items: center; justify-content: space-between; }
+.reviews-head h3 { margin: 0; }
+.review-list { list-style: none; padding: 0; margin: .6rem 0 0; display: flex; flex-direction: column; gap: 6px; }
+.review { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; }
+.review-top { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.review-top small { margin-left: auto; font-weight: 400; }
+.review-note { margin: .3rem 0 0; white-space: pre-wrap; }
+.rating-choices { display: flex; gap: .5rem; }
+.rating {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  border: 1px solid var(--line); background: var(--card); border-radius: var(--radius);
+  padding: .6rem .3rem; font-size: .85rem; font-weight: 400;
+}
+.rating-emoji { font-size: 1.8rem; line-height: 1; }
+.rating.on { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+input[type=date] {
+  width: 100%; border: 1px solid var(--line); background: var(--card);
+  border-radius: 10px; padding: .6rem .8rem; font-size: 16px; font-weight: 400;
+}
 .photo-list h3 { margin-top: .5rem; }
 .form .chips { margin: 0; font-weight: 400; }
 .form textarea, .form input { font-weight: 400; }
